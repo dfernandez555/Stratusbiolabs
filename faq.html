@@ -151,7 +151,12 @@ footer { border-top: 1px solid var(--border); padding: 3rem 4rem; display: flex;
 </div>
 
 <div class="faq-body">
-  <nav class="faq-nav">
+  <!-- Sidebar uses <aside> instead of <nav> because the global `nav { position:
+       fixed; display: flex; ... }` selector at the top of this file's <style>
+       block would otherwise turn this sidebar into a fixed top bar overlapping
+       the main header. <aside> is also semantically correct for in-page jump
+       links — it's not site-wide navigation. -->
+  <aside class="faq-nav">
     <div class="faq-nav-title">Categories</div>
     <a href="#ordering" class="active">Ordering</a>
     <a href="#quality">Quality & Testing</a>
@@ -159,7 +164,7 @@ footer { border-top: 1px solid var(--border); padding: 3rem 4rem; display: flex;
     <a href="#products">Products</a>
     <a href="#custom">Custom Synthesis</a>
     <a href="#compliance">Compliance & Legal</a>
-  </nav>
+  </aside>
 
   <div class="faq-content">
 
@@ -485,5 +490,6 @@ window.addEventListener('scroll', () => {
 </script>
 <script src="/entry-gate.js" defer></script>
 <script src="/share.js" defer></script>
+<script src="/coa-ribbon.js" defer></script>
 </body>
 </html>
