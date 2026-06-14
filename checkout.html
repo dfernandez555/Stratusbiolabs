@@ -1206,11 +1206,15 @@ document.addEventListener('DOMContentLoaded', () => {
 // in the visible payment-methods list. The flags stay around for any future
 // orders that need to resolve on the success page (instruction blocks intact).
 const ENABLED_PAYMENT_METHODS = {
-  moonpay:    true,   // Pay with card (Visa/MC/Apple Pay/Google Pay), routed
-                      // through MoonPay as merchant of record. They absorb
-                      // chargebacks. We receive USDC settlement to our
-                      // business wallet (chain configured via env var).
-                      // Sandbox keys until KYB is approved.
+  moonpay:    false,  // HIDDEN until MoonPay KYB / production keys are finalized.
+                      // All server-side code paths (create-moonpay-checkout,
+                      // moonpay-webhook, secrets) stay deployed — only the
+                      // visible radio button is suppressed. Flip back to true
+                      // here (single source of truth) to expose the option;
+                      // no other code changes needed.
+                      // Originally: Pay with card (Visa/MC/Apple Pay/Google Pay),
+                      // routed through MoonPay as merchant of record (chargebacks
+                      // absorbed by them) with USDC settlement to our wallet.
   invoice:    true,   // parent: Cash App + Zelle direct (manual confirm)
   btcbuddies: false,  // HIDDEN — BTC Buddies processing too slow + unreliable
                       // for our 20-min NOWPayments invoice window. Re-enable
