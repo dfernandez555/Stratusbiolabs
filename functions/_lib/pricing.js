@@ -111,7 +111,10 @@ export async function computeCart({ items, promoCode }, env) {
     if (!promo) return { ok: false, error: "Invalid promo code" };
     promoRaw = promo;
 
-    if (promo.type === "percent") {
+    if (promo.type === "percent" || promo.type === "personal") {
+      // "personal" type is the same math as "percent" — it's just marked
+      // separately so log-order.js can run the address-lock abuse check
+      // against expectedEmail / expectedAddress on the promo record.
       const pct = Number(promo.value) || 0;
       // Bound pct so a misconfigured promo (e.g. value:1000) can't blow up the discount.
       const safePct = Math.max(0, Math.min(100, pct));

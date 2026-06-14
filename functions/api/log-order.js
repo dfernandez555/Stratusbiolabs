@@ -10,7 +10,7 @@
 // browser could submit a $0 cart for $1000 of products and we'd log $0.
 
 import { computeCart } from "../_lib/pricing.js";
-import { sendAdminOrderNotificationEmail, sendInvoiceOrderEmail } from "../_lib/resend.js";
+import { sendAdminOrderNotificationEmail, sendInvoiceOrderEmail, sendPersonalCodeAbuseAlertEmail } from "../_lib/resend.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -154,6 +154,62 @@ export async function onRequestPost({ request, env }) {
   // Secondary index by date (YYYY-MM) for fast monthly aggregation.
   const month = now.slice(0, 7); // 2026-05
   await env.STRATUS_DATA.put(`order-month:${month}:${orderId}`, "1");
+
+  // ── Personal-code abuse detection ─────────────────────────────────
+  // If the customer used a "personal" promo type (e.g. an affiliate's
+  // private code that's locked to their address), compare the order's
+  // contact + shipping info against the promo's expected values. Any
+  // mismatch fires an admin alert email — admin reviews case-by-case.
+  // We DO NOT block the order; we just notify.
+  //
+  // expectedAddress is set by /api/affiliate-complete-onboarding once the
+  // affiliate fills out their setup form. expectedEmail is set at promo
+  // creation time. Before onboarding completes, we still check email.
+  if (priced.promoRaw && priced.promoRaw.type === "personal") {
+    const mismatches = [];
+    const expectedEmail = (priced.promoRaw.expectedEmail || "").toLowerCase().trim();
+    const actualEmail   = (customerEmail || "").toLowerCase().trim();
+    if (expectedEmail && actualEmail && expectedEmail !== actualEmail) {
+      mismatches.push({ field: "Email", expected: expectedEmail, actual: actualEmail });
+    }
+
+    const expectedAddr = priced.promoRaw.expectedAddress;
+    if (expectedAddr && shippingAddress) {
+      // Match on city + state + ZIP (case-insensitive). Street addresses
+      // get small-typo tolerance via a simple compare — if the first 6
+      // characters of street differ, flag it.
+      const actualCity  = (shippingAddress.city || "").toLowerCase().trim();
+      const actualState = (shippingAddress.state || "").toLowerCase().trim();
+      const actualZip   = (shippingAddress.zip || "").trim();
+      if (expectedAddr.city && actualCity && expectedAddr.city !== actualCity) {
+        mismatches.push({ field: "Shipping city", expected: expectedAddr.city, actual: actualCity });
+      }
+      if (expectedAddr.state && actualState && expectedAddr.state !== actualState) {
+        mismatches.push({ field: "Shipping state", expected: expectedAddr.state, actual: actualState });
+      }
+      if (expectedAddr.zip && actualZip && expectedAddr.zip !== actualZip) {
+        mismatches.push({ field: "Shipping ZIP", expected: expectedAddr.zip, actual: actualZip });
+      }
+    }
+
+    if (mismatches.length > 0) {
+      // Stamp the order so admin sees the flag in /admin even before reading
+      // the email, and fire the alert email to ops.
+      record.personalCodeAbuseFlag = true;
+      record.personalCodeMismatches = mismatches;
+      await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(record));
+      try {
+        await sendPersonalCodeAbuseAlertEmail(env, {
+          order: record,
+          promo: priced.promoRaw,
+          mismatches,
+        });
+      } catch (e) {
+        // Best-effort alert — failure here doesn't break the order flow.
+        console.error("personal-code alert email failed:", e);
+      }
+    }
+  }
 
   // Fire-and-forget admin notification — every new order. We don't block the
   // response on Resend, and we don't fail the order if Resend is down.

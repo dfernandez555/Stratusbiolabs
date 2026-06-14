@@ -613,6 +613,95 @@ export async function sendOrderShippedEmail(env, { order, trackingNumber, shippe
 }
 
 /**
+ * Admin alert — fires when a "personal" promo code (e.g. LIZPERSONAL) is
+ * used on an order whose customer email or shipping address doesn't match
+ * the locked-down expected values for that code. Indicates either:
+ *   - the affiliate shared their personal code (resale/distribution risk)
+ *   - the affiliate placed the order for someone else (still a violation)
+ *   - genuine address change the affiliate forgot to update
+ *
+ * Admin gets the order details + list of mismatches + suggested actions.
+ * No auto-disable — admin reviews case by case.
+ */
+export async function sendPersonalCodeAbuseAlertEmail(env, { order, promo, mismatches }) {
+  const orderId  = order.orderId;
+  const code     = (order.promoCode || "").toUpperCase();
+  const total    = (Number(order.total) || 0).toFixed(2);
+  const addr     = order.shippingAddress || {};
+  const adminTo  = env.ADMIN_NOTIFICATION_EMAIL || DEFAULT_ADMIN_INBOX;
+
+  const mismatchListHtml = (mismatches || []).map(m =>
+    `<li style="margin:4px 0;"><strong style="color:#1F1B16;">${esc(m.field)}:</strong> expected <code style="background:rgba(31,27,22,0.06);padding:1px 4px;font-family:monospace;font-size:12px;">${esc(m.expected || "—")}</code>, got <code style="background:rgba(196,65,65,0.12);padding:1px 4px;font-family:monospace;font-size:12px;color:#c44141;">${esc(m.actual || "—")}</code></li>`
+  ).join("");
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>[ALERT] Personal code ${esc(code)} used by different customer</title></head>
+<body style="margin:0;padding:0;background:#F5F1E8;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;color:#1F1B16;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#F5F1E8;padding:24px 16px;">
+<tr><td align="center">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="560" style="max-width:560px;background:#FFFFFF;border:1px solid rgba(31,27,22,0.12);">
+  <tr><td style="background:#c44141;color:#fff;padding:14px 24px;font-family:monospace;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;text-align:center;font-weight:600;">
+    ⚠ Personal Code Abuse Alert
+  </td></tr>
+
+  <tr><td style="padding:24px 28px 16px;">
+    <div style="font-family:monospace;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#7A746C;margin-bottom:6px;">// Promo Code · ${esc(code)}</div>
+    <h1 style="margin:0 0 6px;font-size:22px;font-weight:400;color:#1F1B16;line-height:1.25;">Order ${esc(orderId)} used a personal code but doesn't match the locked profile.</h1>
+    <p style="margin:0;color:#7A746C;font-size:14px;">${esc((promo && promo.label) || "")} — locked to ${esc((promo && promo.expectedEmail) || "—")}</p>
+  </td></tr>
+
+  <tr><td style="padding:0 28px 16px;">
+    <div style="font-family:monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#7A746C;margin-bottom:8px;">// Mismatches</div>
+    <ul style="margin:0;padding-left:18px;color:#1F1B16;font-size:13px;line-height:1.55;">
+      ${mismatchListHtml || '<li>No detail available</li>'}
+    </ul>
+  </td></tr>
+
+  <tr><td style="padding:12px 28px;">
+    <div style="background:rgba(31,27,22,0.04);padding:14px 18px;border:1px solid rgba(31,27,22,0.1);">
+      <div style="font-family:monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#7A746C;margin-bottom:8px;">// Order Snapshot</div>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:13px;">
+        <tr><td style="padding:2px 0;color:#7A746C;width:120px;">Order ID</td><td style="padding:2px 0;color:#1F1B16;font-family:monospace;">${esc(orderId)}</td></tr>
+        <tr><td style="padding:2px 0;color:#7A746C;">Customer</td><td style="padding:2px 0;color:#1F1B16;">${esc(addr.firstName || "")} ${esc(addr.lastName || "")}</td></tr>
+        <tr><td style="padding:2px 0;color:#7A746C;">Email</td><td style="padding:2px 0;color:#1F1B16;">${esc(order.customerEmail || "")}</td></tr>
+        <tr><td style="padding:2px 0;color:#7A746C;">Shipping</td><td style="padding:2px 0;color:#1F1B16;">${esc(addr.address || "")} ${addr.address2 ? "· " + esc(addr.address2) : ""}, ${esc(addr.city || "")}, ${esc(addr.state || "")} ${esc(addr.zip || "")}</td></tr>
+        <tr><td style="padding:2px 0;color:#7A746C;">Total</td><td style="padding:2px 0;color:#1F1B16;font-family:monospace;">$${total}</td></tr>
+        <tr><td style="padding:2px 0;color:#7A746C;">Payment</td><td style="padding:2px 0;color:#1F1B16;">${esc(order.paymentMethod || "—")}</td></tr>
+      </table>
+    </div>
+  </td></tr>
+
+  <tr><td style="padding:18px 28px 8px;">
+    <div style="font-family:monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#7A746C;margin-bottom:10px;">// Suggested Actions</div>
+    <ul style="margin:0 0 8px 18px;padding:0;font-size:13px;color:#1F1B16;line-height:1.6;">
+      <li>Confirm with the affiliate whether they authorized this order.</li>
+      <li>If unauthorized: disable the promo code in /admin and contact the affiliate.</li>
+      <li>If authorized (e.g. legitimate gift): update the affiliate's address on file, then re-enable the code.</li>
+    </ul>
+  </td></tr>
+
+  <tr><td style="padding:8px 28px 12px;">
+    <a href="https://stratusbiolabs.com/admin#${esc(orderId)}" style="display:inline-block;background:#1F1B16;color:#EFEAE0;padding:12px 22px;font-family:monospace;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;">Open in Admin →</a>
+  </td></tr>
+
+  <tr><td style="padding:16px 28px 24px;font-size:11px;color:#7A746C;line-height:1.55;border-top:1px solid rgba(31,27,22,0.12);">
+    Automated alert from log-order. To stop receiving these for a specific code,
+    update the promo's <code style="font-family:monospace;">expectedEmail</code> /
+    <code style="font-family:monospace;">expectedAddress</code> in KV.
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+
+  return sendEmail(env, {
+    to: adminTo,
+    subject: `[ALERT] Personal code ${code} used on order ${orderId} — mismatch detected`,
+    html,
+  });
+}
+
+/**
  * Admin notification — fired from log-order whenever a new order is created.
  * Per-method actionability hint helps you decide whether to do anything:
  *   - btcbuddies / crypto / free → auto-confirms; FYI only

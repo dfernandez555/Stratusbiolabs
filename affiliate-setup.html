@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Complete Your Affiliate Setup — Stratus Biolabs</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.svg"/>
+<meta name="theme-color" content="#1F1B16"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream: #EFEAE0; --cream-2: #E2DCCE; --ink: #1F1B16; --muted: #7A746C;
+  --hairline: rgba(31,27,22,0.12); --crimson-text: #7A746C; --green: #4a9a6a;
+}
+html { scroll-behavior: smooth; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--cream); color: var(--ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+/* HEADER */
+header.brand-bar {
+  padding: calc(1.25rem + env(safe-area-inset-top)) 2rem 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(239,234,224,0.92); backdrop-filter: blur(8px);
+}
+.logo { font-family: 'Inter', sans-serif; font-size: 1.05rem; font-weight: 400; letter-spacing: 0.26em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+.logo em { font-style: normal; font-weight: 600; }
+.header-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+
+/* MAIN */
+main { max-width: 680px; margin: 0 auto; padding: 3.5rem 1.5rem 5rem; }
+
+.eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+h1.page-title { font-family: 'Inter', sans-serif; font-size: clamp(2rem, 5vw, 3rem); font-weight: 300; line-height: 1.1; margin-bottom: 0.85rem; }
+.intro { font-size: 1rem; color: var(--muted); line-height: 1.7; margin-bottom: 2.5rem; }
+.intro strong { color: var(--ink); font-weight: 500; }
+
+/* FORM */
+form { display: flex; flex-direction: column; gap: 1.8rem; }
+.field-group { display: flex; flex-direction: column; gap: 0.5rem; }
+.field-group label { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink); font-weight: 600; }
+.field-group .hint { font-size: 0.82rem; color: var(--muted); line-height: 1.5; margin-top: -0.2rem; }
+.field-group input,
+.field-group select,
+.field-group textarea {
+  font-family: 'Inter', sans-serif;
+  font-size: 1rem;
+  background: #FFFFFF;
+  border: 1px solid var(--hairline);
+  padding: 0.95rem 1rem;
+  color: var(--ink);
+  outline: none;
+  width: 100%;
+  transition: border-color 0.2s, background 0.2s;
+}
+.field-group input:focus,
+.field-group select:focus,
+.field-group textarea:focus { border-color: var(--ink); background: #FFFFFF; }
+.field-group textarea { min-height: 90px; resize: vertical; font-family: inherit; }
+
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+fieldset { border: 1px solid var(--hairline); padding: 1.5rem; }
+fieldset legend { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink); font-weight: 600; padding: 0 0.5rem; }
+fieldset .field-group { margin-bottom: 1.2rem; }
+fieldset .field-group:last-child { margin-bottom: 0; }
+
+.submit-row { padding-top: 1rem; }
+button.submit-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem; letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 1.15rem 2rem;
+  background: var(--ink); color: var(--cream);
+  border: none; cursor: pointer; width: 100%;
+  transition: background 0.2s, transform 0.15s;
+}
+button.submit-btn:hover { background: #3D352C; transform: translateY(-1px); }
+button.submit-btn:disabled { background: var(--muted); cursor: not-allowed; transform: none; }
+
+.security-note {
+  background: rgba(74,154,106,0.08);
+  border: 1px solid rgba(74,154,106,0.25);
+  padding: 1rem 1.25rem;
+  font-size: 0.82rem;
+  color: var(--ink);
+  line-height: 1.5;
+  margin-top: 1.5rem;
+}
+.security-note strong { color: var(--green); }
+
+/* SUCCESS STATE */
+.success-state { display: none; text-align: center; padding: 2rem 1rem; }
+.success-state.show { display: block; }
+.success-icon { width: 60px; height: 60px; background: var(--green); color: #FFFFFF; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; margin-bottom: 1.5rem; }
+.success-state h2 { font-family: 'Inter', sans-serif; font-size: 2rem; font-weight: 300; margin-bottom: 0.6rem; }
+.success-state p { color: var(--muted); line-height: 1.7; max-width: 460px; margin: 0 auto 1.5rem; }
+
+.error-msg { color: #c44141; font-size: 0.85rem; margin-top: 0.5rem; display: none; }
+.error-msg.show { display: block; }
+
+/* INVALID-TOKEN STATE */
+.gate { display: none; text-align: center; padding: 3rem 1rem; }
+.gate.show { display: block; }
+.gate h2 { font-family: 'Inter', sans-serif; font-size: 1.6rem; font-weight: 300; margin-bottom: 0.6rem; }
+.gate p { color: var(--muted); line-height: 1.7; max-width: 460px; margin: 0 auto; }
+
+footer { border-top: 1px solid var(--hairline); padding: 1.5rem 2rem; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+
+@media (max-width: 600px) {
+  .field-row { grid-template-columns: 1fr; }
+  main { padding: 2.5rem 1.25rem 4rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="brand-bar">
+  <a href="/" class="logo">Stratus <em>Bio</em>labs</a>
+  <span class="header-tag">// Affiliate Setup</span>
+</header>
+
+<main>
+
+  <!-- INVALID OR MISSING TOKEN STATE -->
+  <div class="gate" id="gate-invalid">
+    <h2>Invalid or expired setup link</h2>
+    <p>This setup link is no longer valid. If you need a new one, reply to your welcome email or contact <a href="mailto:info@stratusbiolabs.com" style="color:var(--ink);">info@stratusbiolabs.com</a>.</p>
+  </div>
+
+  <!-- FORM STATE -->
+  <div id="form-wrap">
+    <p class="eyebrow">// Step 2 of 2 · Finish Your Setup</p>
+    <h1 class="page-title">Welcome, <span id="aff-firstname">friend</span>. Let&rsquo;s finalize your account.</h1>
+    <p class="intro">
+      We need a few details before your codes go live. This takes about <strong>5 minutes</strong>. Everything you enter is private — used only to lock down your personal code and to pay your commissions.
+    </p>
+
+    <form id="setup-form" onsubmit="event.preventDefault(); submitSetup();">
+
+      <!-- ─── Social Presence ─── -->
+      <fieldset>
+        <legend>Social Presence</legend>
+
+        <div class="field-group">
+          <label for="platform">Primary platform</label>
+          <select id="platform" name="platform" required>
+            <option value="">Select…</option>
+            <option value="Instagram">Instagram</option>
+            <option value="TikTok">TikTok</option>
+            <option value="X / Twitter">X / Twitter</option>
+            <option value="YouTube">YouTube</option>
+            <option value="Multiple">Multiple platforms</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="handle">Primary handle</label>
+          <input type="text" id="handle" name="handle" placeholder="@yourhandle" required/>
+          <div class="hint">Without the @ is fine. If you have multiple platforms, list your largest one here and add the others in &ldquo;Other links&rdquo; below.</div>
+        </div>
+
+        <div class="field-group">
+          <label for="audienceSize">Approximate audience size</label>
+          <select id="audienceSize" name="audienceSize" required>
+            <option value="">Select…</option>
+            <option value="Under 5K">Under 5K</option>
+            <option value="5K – 25K">5K – 25K</option>
+            <option value="25K – 100K">25K – 100K</option>
+            <option value="100K – 500K">100K – 500K</option>
+            <option value="500K+">500K+</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="otherLinks">Other links (optional)</label>
+          <textarea id="otherLinks" name="otherLinks" placeholder="One per line. e.g.&#10;tiktok.com/@yourhandle&#10;youtube.com/@yourhandle"></textarea>
+        </div>
+      </fieldset>
+
+      <!-- ─── Shipping Address ─── -->
+      <fieldset>
+        <legend>Personal Shipping Address</legend>
+        <p class="hint" style="margin-bottom:1rem;">This is the address tied to your <strong>LIZPERSONAL</strong> code. Any order using that code must ship here. If a different address tries to use it, we&rsquo;ll automatically flag the order for review.</p>
+
+        <div class="field-group">
+          <label for="phone">Phone</label>
+          <input type="tel" id="phone" name="phone" placeholder="(555) 555-5555" required/>
+        </div>
+
+        <div class="field-group">
+          <label for="address">Street address</label>
+          <input type="text" id="address" name="address" placeholder="123 Main St" required/>
+        </div>
+
+        <div class="field-group">
+          <label for="address2">Apt / Unit (optional)</label>
+          <input type="text" id="address2" name="address2" placeholder="Apt 4B"/>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="city">City</label>
+            <input type="text" id="city" name="city" required/>
+          </div>
+          <div class="field-group">
+            <label for="state">State</label>
+            <input type="text" id="state" name="state" placeholder="CA" maxlength="2" required style="text-transform:uppercase;"/>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="zip">ZIP</label>
+            <input type="text" id="zip" name="zip" required/>
+          </div>
+          <div class="field-group">
+            <label for="country">Country</label>
+            <select id="country" name="country" required>
+              <option value="United States">United States</option>
+              <option value="Canada">Canada</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ─── Payout ─── -->
+      <fieldset>
+        <legend>Commission Payouts</legend>
+        <p class="hint" style="margin-bottom:1rem;">Where do you want commission earned on the <strong>LIZ</strong> code paid out? Net-30 monthly.</p>
+
+        <div class="field-group">
+          <label for="payoutMethod">Preferred payout method</label>
+          <select id="payoutMethod" name="payoutMethod" required>
+            <option value="">Select…</option>
+            <option value="Zelle">Zelle</option>
+            <option value="Cash App">Cash App</option>
+            <option value="Other">Other (we'll reach out)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="payoutHandle">Payout handle / phone / email</label>
+          <input type="text" id="payoutHandle" name="payoutHandle" placeholder="Zelle phone, Cash App $cashtag, etc." required/>
+          <div class="hint">Whatever your selected method needs to receive money. We don&rsquo;t store bank account or card numbers.</div>
+        </div>
+      </fieldset>
+
+      <!-- ─── Submit ─── -->
+      <div class="submit-row">
+        <button type="submit" class="submit-btn" id="submit-btn">Activate My Affiliate Account &rarr;</button>
+        <span class="error-msg" id="form-error"></span>
+      </div>
+
+      <div class="security-note">
+        <strong>Privacy:</strong> Your address is used only to lock your personal code; we never share it. Your payout details are used only to send your commission and are stored encrypted.
+      </div>
+
+    </form>
+  </div>
+
+  <!-- SUCCESS STATE -->
+  <div class="success-state" id="success">
+    <div class="success-icon">&#10003;</div>
+    <h2>You&rsquo;re all set, <span id="success-firstname">Liz</span>.</h2>
+    <p>Both your codes are now live. You can start sharing the <strong>LIZ</strong> code with your audience right away. We&rsquo;ll email you a quick reference sheet with the marketing kit (logos, CoAs, brand voice) within 24 hours.</p>
+    <a href="https://stratusbiolabs.com" class="submit-btn" style="display:inline-block;text-decoration:none;width:auto;padding:1rem 2rem;">Visit stratusbiolabs.com</a>
+  </div>
+
+</main>
+
+<footer>
+  Stratus Biolabs &nbsp;·&nbsp; stratusbiolabs.com &nbsp;·&nbsp; info@stratusbiolabs.com
+</footer>
+
+<script>
+// Read affiliate ID + setup token from URL query params.
+const url = new URL(window.location.href);
+const affId = url.searchParams.get('id');
+const token = url.searchParams.get('t');
+
+// Without both params we can't proceed — show the invalid-link gate.
+if (!affId || !token) {
+  document.getElementById('form-wrap').style.display = 'none';
+  document.getElementById('gate-invalid').classList.add('show');
+}
+
+async function submitSetup() {
+  const btn = document.getElementById('submit-btn');
+  const errEl = document.getElementById('form-error');
+  errEl.classList.remove('show');
+  btn.disabled = true;
+  btn.textContent = 'Activating…';
+
+  const data = {
+    affiliateId: affId,
+    token: token,
+    platform: document.getElementById('platform').value,
+    handle: document.getElementById('handle').value.trim().replace(/^@/, ''),
+    audienceSize: document.getElementById('audienceSize').value,
+    otherLinks: document.getElementById('otherLinks').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    address: document.getElementById('address').value.trim(),
+    address2: document.getElementById('address2').value.trim(),
+    city: document.getElementById('city').value.trim(),
+    state: document.getElementById('state').value.trim().toUpperCase(),
+    zip: document.getElementById('zip').value.trim(),
+    country: document.getElementById('country').value,
+    payoutMethod: document.getElementById('payoutMethod').value,
+    payoutHandle: document.getElementById('payoutHandle').value.trim(),
+  };
+
+  try {
+    const res = await fetch('/api/affiliate-complete-onboarding', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const result = await res.json();
+    if (!res.ok || !result.ok) {
+      throw new Error(result.error || 'Could not save your details. Please try again.');
+    }
+    // Hide form, show success
+    document.getElementById('form-wrap').style.display = 'none';
+    if (result.firstName) {
+      document.getElementById('success-firstname').textContent = result.firstName;
+    }
+    document.getElementById('success').classList.add('show');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.add('show');
+    btn.disabled = false;
+    btn.textContent = 'Activate My Affiliate Account →';
+  }
+}
+
+// Optional: prefill firstname in the welcome line from query param (sent
+// in the email link), so Liz sees "Welcome, Liz" instead of "Welcome, friend".
+const fname = url.searchParams.get('fn');
+if (fname) document.getElementById('aff-firstname').textContent = fname;
+</script>
+
+</body>
+</html>
