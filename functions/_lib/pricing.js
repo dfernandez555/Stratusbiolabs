@@ -34,7 +34,10 @@ export const SKU_TABLE = {
 // so a code can survive KV being unreachable if absolutely needed.
 const GLOBAL_PROMOS = {};
 
-export const FREE_SHIPPING_THRESHOLD = 150;
+// Bumped from $150 → $200 (6/2026) to reduce the fulfillment-cost bleed on
+// free-shipping orders. Penguin Peptides is at $200; Amino Asylum is at $300.
+// We're still the most generous in the category.
+export const FREE_SHIPPING_THRESHOLD = 200;
 export const SHIPPING_COST = 9.99;
 export const MAX_QTY_PER_ITEM = 99;
 export const MAX_LINE_ITEMS = 50;
@@ -127,8 +130,8 @@ export async function computeCart({ items, promoCode }, env) {
       // Family/staff pricing — items priced at C&C wholesale instead of
       // retail. Shipping rules are UNCHANGED: free shipping kicks in if the
       // RETAIL subtotal would have qualified (so the holder still benefits
-      // from the $150 free-shipping threshold rather than getting punished
-      // for paying less per item). Final total = wholesale subtotal + shipping.
+      // from the free-shipping threshold rather than getting punished for
+      // paying less per item). Final total = wholesale subtotal + shipping.
       let wholesaleSubtotal = 0;
       let anyMissingCost = false;
       for (const li of lineItems) {

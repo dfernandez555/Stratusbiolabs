@@ -373,7 +373,7 @@ footer { border-top: 1px solid var(--border); padding: 2rem; display: flex; just
   </div>
   <div class="cart-footer">
     <div class="ship-progress" id="ship-progress" style="display:none;">
-      <div class="ship-progress-text" id="ship-progress-text">Add <strong>$150.00</strong> for free shipping</div>
+      <div class="ship-progress-text" id="ship-progress-text">Add <strong>$200.00</strong> for free shipping</div>
       <div class="ship-progress-track"><div class="ship-progress-fill" id="ship-progress-fill"></div></div>
     </div>
     <div class="cart-subtotal">
@@ -516,9 +516,23 @@ footer { border-top: 1px solid var(--border); padding: 2rem; display: flex; just
           </div>
 
           <div class="payment-methods" id="payment-methods-wrap">
-            <!-- Order: Invoice (Cash App / Zelle) first as the default
-                 customer path, then Cryptocurrency. Zelle Express is hidden
-                 by feature flag but kept in source for one-line restore. -->
+            <!-- Order: MoonPay (cards) first as the smoothest customer path,
+                 then Invoice (Cash App / Zelle), then Crypto. Zelle Express
+                 is hidden by feature flag but kept in source for one-line
+                 restore. -->
+
+            <!-- MoonPay: pay with credit/debit card via MoonPay as merchant
+                 of record. They handle PCI + KYC + chargebacks; we receive
+                 USDC settlement. Customer redirects out to MoonPay-hosted
+                 widget and returns to /track on completion. -->
+            <label class="payment-option card-option" onclick="selectPayment('moonpay', event)">
+              <input type="radio" name="payment" value="moonpay"/>
+              <span class="payment-icon">💳</span>
+              <div class="payment-info">
+                <div class="payment-name">Pay with Card <span class="card-badge">Visa · MC · Apple Pay · Google Pay</span></div>
+                <div class="payment-desc">Pay with any debit or credit card. Processed by MoonPay — they handle the card transaction; we ship within 72 hours of payment confirmation. Auto-confirms.</div>
+              </div>
+            </label>
 
             <!-- Invoice: parent category for manual-confirm Cash App + Zelle.
                  Default-selected. -->
@@ -670,7 +684,7 @@ footer { border-top: 1px solid var(--border); padding: 2rem; display: flex; just
         <div style="margin-top:1rem;padding:1.2rem;background:rgba(255,255,255,0.02);border:1px solid var(--border);">
           <p style="font-family:'JetBrains Mono', monospace;font-size:0.6rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--cirrus);margin-bottom:0.8rem;">Shipping</p>
           <div style="font-size:0.82rem;font-weight:200;color:var(--mist);line-height:1.8;">
-            <p>🚀 Free shipping on orders over <strong style="color:var(--fog);">$150</strong></p>
+            <p>🚀 Free shipping on orders over <strong style="color:var(--fog);">$200</strong></p>
             <p>📦 Standard: 3–5 business days</p>
             <p>⚡ Rush: Available on request</p>
             <p>🌡️ Temperature-controlled packaging</p>
@@ -1129,7 +1143,7 @@ function getDiscount(subtotal, shipping) {
 
 function updatePaymentUI() {
   const subtotal = getCartTotal();
-  const shipping = subtotal >= 150 ? 0 : 9.99;
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 9.99;
   const discount = getDiscount(subtotal, shipping);
   const finalTotal = Math.max(0, subtotal + shipping - discount);
   const isFree = finalTotal === 0 && cart.length > 0;
@@ -1185,6 +1199,11 @@ document.addEventListener('DOMContentLoaded', () => {
 // in the visible payment-methods list. The flags stay around for any future
 // orders that need to resolve on the success page (instruction blocks intact).
 const ENABLED_PAYMENT_METHODS = {
+  moonpay:    true,   // Pay with card (Visa/MC/Apple Pay/Google Pay), routed
+                      // through MoonPay as merchant of record. They absorb
+                      // chargebacks. We receive USDC settlement to our
+                      // business wallet (chain configured via env var).
+                      // Sandbox keys until KYB is approved.
   invoice:    true,   // parent: Cash App + Zelle direct (manual confirm)
   btcbuddies: false,  // HIDDEN — BTC Buddies processing too slow + unreliable
                       // for our 20-min NOWPayments invoice window. Re-enable
@@ -1316,7 +1335,7 @@ function getCartTotal() {
   return cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 }
 
-const FREE_SHIPPING_THRESHOLD = 150;
+const FREE_SHIPPING_THRESHOLD = 200;
 
 function updateShipProgress() {
   const wrap = document.getElementById('ship-progress');
@@ -1382,7 +1401,7 @@ function renderOrderSummary() {
   }
 
   const subtotal = getCartTotal();
-  const shipping = subtotal >= 150 ? 0 : 9.99;
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 9.99;
   const discount = getDiscount(subtotal, shipping);
   const finalTotal = Math.max(0, subtotal + shipping - discount);
 
@@ -1648,7 +1667,7 @@ async function submitOrder() {
 // they're committing to before they click Confirm.
 function buildConfirmationContent() {
   const subtotal = getCartTotal();
-  const shipping = subtotal >= 150 ? 0 : 9.99;
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 9.99;
   const discount = getDiscount(subtotal, shipping);
   const total = Math.max(0, subtotal + shipping - discount);
   const isFree = total === 0;
@@ -1665,6 +1684,16 @@ function buildConfirmationContent() {
       `You'll receive a confirmation email shortly.`,
       `Your order ships within 72 hours.`,
     ];
+  } else if (selectedPayment === 'moonpay') {
+    methodLabel = 'Pay with Card (via MoonPay)';
+    steps = [
+      `Your order will be saved immediately.`,
+      `You'll be redirected to <strong>MoonPay</strong> to enter your card details securely.`,
+      `MoonPay handles all card processing, identity verification, and PCI compliance — we never see your card data.`,
+      `Your order <strong>auto-confirms</strong> the moment MoonPay processes your card. No manual review.`,
+      `Ships within 72 hours of payment confirmation.`,
+    ];
+    warning = `MoonPay's fee is typically 3-5% on top of the order total — they'll show you the exact fee on their checkout screen before you confirm. First-time customers will need to complete a quick identity verification (driver's license + selfie).`;
   } else if (selectedPayment === 'btcbuddies') {
     methodLabel = 'Zelle Express (via BTC Buddies)';
     steps = [
@@ -1773,7 +1802,7 @@ async function executeOrder() {
   const originalText = btn.textContent;
   btn.textContent = 'Processing...';
 
-  const shipping = getCartTotal() >= 150 ? 0 : 9.99;
+  const shipping = getCartTotal() >= FREE_SHIPPING_THRESHOLD ? 0 : 9.99;
   const discount = getDiscount(getCartTotal(), shipping);
   const totalAmount = Math.max(0, getCartTotal() + shipping - discount);
   const email = document.getElementById('email').value.trim();
@@ -1795,6 +1824,43 @@ async function executeOrder() {
     showSpamReminderAndTrack(orderId);
     scrollToSuccess();
     return;
+  }
+
+  // MOONPAY — card payment via MoonPay (Visa/MC/Apple Pay/Google Pay → USDC).
+  // We log the order locally, ask our server for a signed MoonPay widget URL
+  // (with cart total, our wallet, order ID, and email pre-filled + the URL
+  // signed so MoonPay knows the params weren't tampered with), then redirect
+  // the customer to MoonPay. MoonPay processes the card, KYCs the customer,
+  // delivers USDC to our wallet, and POSTs /api/moonpay-webhook on success
+  // which marks the order paid + dispatches to Rapid.
+  if (selectedPayment === 'moonpay') {
+    await logOrderToServer(orderId, email, totalAmount, shipping, discount, getCartTotal(), 'moonpay');
+    localStorage.setItem('sb-pending-order', JSON.stringify({
+      orderId, email, total: totalAmount, items: cart, promo: appliedPromo?.code, method: 'moonpay',
+    }));
+    try {
+      const res = await fetch('/api/create-moonpay-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.url) {
+        throw new Error(data.error || 'Could not start card checkout. Please try Invoice instead.');
+      }
+      // Clear cart NOW so a browser-back from MoonPay doesn't re-add items.
+      cart = []; saveCart(); updateCartCount();
+      // Off to MoonPay. The redirectURL they'll send the customer back to is
+      // our /track page so the customer immediately sees order status.
+      window.location.href = data.url;
+      return;
+    } catch (err) {
+      console.error('MoonPay checkout error:', err);
+      btn.disabled = false;
+      btn.textContent = originalText;
+      alert(err.message || 'Card payment is temporarily unavailable. Please try Invoice or Cryptocurrency.');
+      return;
+    }
   }
 
   // INVOICE (manual payment via Cash App / Zelle)
