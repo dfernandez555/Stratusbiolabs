@@ -106,6 +106,18 @@ nav { position: sticky; top: 0; left: 0; right: 0; z-index: 100; display: flex; 
 .product-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg,transparent,var(--cirrus),transparent); transform:scaleX(0); transition:transform 0.3s; }
 .product-card:hover { background: rgba(31,27,22,0.55); }
 .product-card:hover::before { transform: scaleX(1); }
+/* When the card flips to a dark hover background, lift every piece of
+   text to a much higher-contrast color so the description and metadata
+   stay readable instead of disappearing into the dark wash. (--ink in
+   catalog's palette is the cream color #EFEAE0, so setting text to
+   var(--ink) brightens it on the dark hover state.) */
+.product-card:hover .prod-name { color: var(--ink); }
+.product-card:hover .prod-desc { color: var(--ink); opacity: 0.92; }
+.product-card:hover .prod-id { color: var(--ink); opacity: 0.7; }
+.product-card:hover .tag { color: var(--ink); border-color: rgba(239,234,224,0.3); opacity: 0.92; }
+.product-card:hover .prod-price { color: var(--ink); }
+.product-card:hover .prod-price span { color: rgba(239,234,224,0.65); }
+.product-card:hover .prod-footer { border-top-color: rgba(239,234,224,0.15); }
 .product-card.hidden { display: none; }
 
 /* ── PHOTOREALISTIC VIAL ── */

@@ -85,10 +85,17 @@ nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; j
 .order-summary { background: rgba(255,255,255,0.02); border: 1px solid var(--border); }
 .section-head { padding: 1.2rem 1.5rem; border-bottom: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--cirrus); }
 .order-lines { padding: 1rem 1.5rem; display: flex; flex-direction: column; gap: 0.8rem; }
-.order-line { display: flex; justify-content: space-between; align-items: flex-start; }
+.order-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
 .order-line-name { font-family: 'Inter', sans-serif; font-size: 1rem; font-weight: 300; color: var(--white); }
 .order-line-variant { font-family: 'JetBrains Mono', monospace; font-size: 0.55rem; color: var(--mist); margin-top: 0.15rem; }
 .order-line-price { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--fog); white-space: nowrap; }
+/* In-summary qty + remove controls — same +/− pattern as the cart drawer
+   so the customer can adjust quantities without scrolling back up. */
+.order-line-qty { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.35rem; }
+.order-line-qty .qty-btn { width: 22px; height: 22px; }
+.order-line-qty .qty-num { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; min-width: 18px; text-align: center; color: var(--fog); }
+.order-line-qty .order-line-remove { background: transparent; border: none; color: var(--mist); cursor: pointer; padding: 0 0.25rem; font-size: 0.78rem; transition: color 0.2s; margin-left: 0.4rem; }
+.order-line-qty .order-line-remove:hover { color: #c44141; }
 .order-divider { height: 1px; background: var(--border); margin: 0.5rem 0; }
 .order-total-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-top: 1px solid var(--border); }
 .order-total-label { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--mist); }
@@ -1406,11 +1413,17 @@ function renderOrderSummary() {
   const finalTotal = Math.max(0, subtotal + shipping - discount);
 
   wrap.innerHTML = `<div class="order-lines">
-    ${cart.map(item => `
+    ${cart.map((item, i) => `
       <div class="order-line">
-        <div>
-          <div class="order-line-name">${escapeHtml(item.name)} × ${item.qty}</div>
+        <div style="flex:1;min-width:0;">
+          <div class="order-line-name">${escapeHtml(item.name)}</div>
           <div class="order-line-variant">${escapeHtml(item.variant)}</div>
+          <div class="order-line-qty">
+            <button type="button" class="qty-btn" aria-label="Decrease quantity" onclick="changeQty(${i}, -1); renderOrderSummary();">−</button>
+            <span class="qty-num">${item.qty}</span>
+            <button type="button" class="qty-btn" aria-label="Increase quantity" onclick="changeQty(${i}, 1); renderOrderSummary();">+</button>
+            <button type="button" class="order-line-remove" aria-label="Remove item" title="Remove from cart" onclick="removeFromCart(${i}); renderOrderSummary();">✕ Remove</button>
+          </div>
         </div>
         <div class="order-line-price">$${(item.price * item.qty).toFixed(2)}</div>
       </div>
