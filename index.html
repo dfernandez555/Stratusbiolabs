@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Stratus Biolabs — Precision Peptide Science</title>
-<meta name="description" content="Research-grade peptides for laboratory and academic use — GLP-class receptor agonists, GHRH-class analogs, signaling peptide analogs, and reconstitution supplies. ≥99% purity, Certificate of Analysis with every order. For research and identification purposes only. Not for human or animal consumption."/>
+<meta name="description" content="Research-grade peptides for laboratory and academic use — GLP-class receptor agonists, GHRH-class analogs, signaling peptide analogs, and reconstitution supplies. ≥98% guaranteed HPLC purity (lab-tested batches typically &gt;99.5%), Certificate of Analysis with every order. For research and identification purposes only. Not for human or animal consumption."/>
 
 <!-- Open Graph (controls link previews in iMessage, WhatsApp, Instagram DMs,
      Facebook, Slack, LinkedIn, etc.) -->
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Stratus Biolabs"/>
 <meta property="og:url" content="https://stratusbiolabs.com/"/>
 <meta property="og:title" content="Stratus Biolabs — Precision Peptide Science"/>
-<meta property="og:description" content="Research-grade peptides. ≥99% purity. Certificate of Analysis with every order. For research use only."/>
+<meta property="og:description" content="Research-grade peptides. ≥98% guaranteed HPLC purity (batches typically &gt;99.5%). Certificate of Analysis with every order. For research use only."/>
 <meta property="og:image" content="https://stratusbiolabs.com/preview.jpg"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
@@ -21,7 +21,7 @@
 <!-- Twitter / X Card (controls link preview when shared on X) -->
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="Stratus Biolabs — Precision Peptide Science"/>
-<meta name="twitter:description" content="Research-grade peptides. ≥99% purity. CoA with every order. For research use only."/>
+<meta name="twitter:description" content="Research-grade peptides. ≥98% guaranteed HPLC purity (batches typically &gt;99.5%). CoA with every order. For research use only."/>
 <meta name="twitter:image" content="https://stratusbiolabs.com/preview.jpg"/>
 
 <!-- iOS / Android: home-screen icon + browser theme color so the site
@@ -147,6 +147,90 @@ nav {
 .lab-readout dt { color: var(--muted); }
 .lab-readout dd { color: var(--ink); text-align: right; }
 .lab-readout dd strong { color: var(--crimson-text); font-weight: 500; }
+
+/* ── COA CAROUSEL ──
+   Wraps the lab readout card in a horizontally-swipeable scroller showing
+   real CoA data for every product we've posted. Uses CSS scroll-snap so it
+   works natively on touch + supports keyboard / arrow buttons on desktop. */
+.coa-carousel-wrap { position: relative; }
+.coa-carousel-tag { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
+.coa-carousel-tag .live-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.18em; text-transform: uppercase; color: #4a9a6a;
+}
+.coa-carousel-tag .live-badge::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: #4a9a6a; box-shadow: 0 0 0 3px rgba(74,154,106,0.18);
+}
+.coa-carousel {
+  display: flex; gap: 0; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+}
+.coa-carousel::-webkit-scrollbar { display: none; }
+.coa-card {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  background: var(--cream-2);
+  border: 1px solid var(--hairline);
+  padding: 2rem 2rem 1.5rem; position: relative;
+  min-width: 0; /* allow text to wrap inside flex item */
+}
+.coa-card::before { content: ''; position: absolute; top: -1px; left: -1px; width: 32px; height: 1px; background: var(--crimson); }
+.coa-card::after { content: ''; position: absolute; top: -1px; left: -1px; width: 1px; height: 32px; background: var(--crimson); }
+.coa-card .lab-tag { margin-bottom: 1.2rem; }
+.coa-card .compound-name { font-family: 'Inter', sans-serif; font-size: 1.4rem; font-weight: 400; color: var(--ink); margin-bottom: 0.25rem; }
+.coa-card .compound-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.2rem; }
+.coa-card .lab-readout { margin-bottom: 1.2rem; }
+.coa-card .coa-status-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.8rem 0 0; border-top: 1px solid var(--hairline);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+  letter-spacing: 0.12em; text-transform: uppercase;
+}
+.coa-card .coa-status-row .pass { color: #4a9a6a; font-weight: 600; }
+.coa-card .coa-download {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink); text-decoration: none; padding: 0.45rem 0.7rem;
+  border: 1px solid var(--hairline); transition: all 0.2s;
+}
+.coa-card .coa-download:hover { background: rgba(31,27,22,0.06); border-color: var(--ink); }
+
+/* Prev / Next arrow buttons */
+.coa-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--ink); color: var(--cream);
+  border: none; cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+  z-index: 5; box-shadow: 0 2px 12px rgba(31,27,22,0.18);
+  transition: all 0.2s;
+}
+.coa-nav:hover { background: var(--crimson); }
+.coa-nav.prev { left: -14px; }
+.coa-nav.next { right: -14px; }
+.coa-nav svg { width: 14px; height: 14px; }
+
+/* Dot indicators (one per CoA card) */
+.coa-dots {
+  display: flex; gap: 0.45rem; justify-content: center;
+  margin-top: 1rem;
+}
+.coa-dots .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(31,27,22,0.18); cursor: pointer;
+  transition: all 0.2s; border: none; padding: 0;
+}
+.coa-dots .dot.active { background: var(--ink); width: 18px; border-radius: 3px; }
+
+@media (max-width: 768px) {
+  .coa-nav { display: none; }   /* mobile: swipe is enough */
+}
 
 /* ── STATS ── */
 .stats { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(4, 1fr); max-width: 1400px; margin: 0 auto; }
@@ -275,24 +359,153 @@ footer { border-top: 1px solid var(--hairline); padding: 2.5rem 3rem; display: f
   <div>
     <p class="eyebrow">Precision Peptide Science</p>
     <h1 class="hero-title">Where molecular<br>precision meets<br>possibility.</h1>
-    <p class="hero-sub">Research-grade peptides synthesized to <strong>≥99% purity</strong>. COA with every order. Ships within 72 hours — <strong>free over $200</strong>.</p>
+    <p class="hero-sub">Research-grade peptides — <strong>≥98% HPLC purity guaranteed</strong>, lab-tested batches typically &gt;99.5%. CoA with every order. Ships within 72 hours — <strong>free over $200</strong>.</p>
     <div class="hero-actions">
       <a href="catalog.html" class="btn-solid">View Catalog</a>
       <a href="#process" class="btn-ghost">Our Process →</a>
     </div>
   </div>
 
-  <div class="hero-card">
-    <p class="lab-tag">// Specimen Readout</p>
-    <dl class="lab-readout">
-      <dt>Compound</dt>          <dd>GHK-CU</dd>
-      <dt>Catalog ID</dt>        <dd>SBL-CU50</dd>
-      <dt>MW</dt>                <dd>340.4 g/mol</dd>
-      <dt>Purity (HPLC)</dt>     <dd><strong>≥99.4%</strong></dd>
-      <dt>Form</dt>              <dd>Lyophilized</dd>
-      <dt>Lot</dt>               <dd>CU50-2026.05.A</dd>
-      <dt>QC</dt>                <dd><strong>Pass</strong></dd>
-    </dl>
+  <div class="coa-carousel-wrap">
+    <div class="coa-carousel-tag">
+      <p class="lab-tag" style="margin:0;">// Specimen Readout — Live CoAs</p>
+      <span class="live-badge">5 batches verified</span>
+    </div>
+
+    <!-- Prev / next arrow controls (hidden on mobile; swipe still works) -->
+    <button type="button" class="coa-nav prev" aria-label="Previous CoA" onclick="coaScroll(-1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <button type="button" class="coa-nav next" aria-label="Next CoA" onclick="coaScroll(1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+
+    <div class="coa-carousel" id="coaCarousel">
+
+      <!-- ─── 1. GHK-Cu ─── -->
+      <div class="coa-card">
+        <p class="lab-tag" style="margin-bottom:0.6rem;">// Specimen Readout · GHK-Cu</p>
+        <h3 class="compound-name">GHK-Cu</h3>
+        <p class="compound-sub">Copper-Binding Tripeptide · SBL-CU50</p>
+        <dl class="lab-readout">
+          <dt>Catalog ID</dt>        <dd>SBL-CU50</dd>
+          <dt>MW</dt>                <dd>340.4 g/mol</dd>
+          <dt>Lot Code</dt>          <dd>9YW7-MDLA</dd>
+          <dt>Tested</dt>            <dd>02/18/2026</dd>
+          <dt>Spec (HPLC)</dt>       <dd>&gt; 98.0%</dd>
+          <dt>Measured Purity</dt>   <dd><strong>100.0%</strong></dd>
+          <dt>Form</dt>              <dd>Lyophilized</dd>
+        </dl>
+        <div class="coa-status-row">
+          <span>QC: <span class="pass">CONFORMS</span></span>
+          <a href="/coa/SBL-CU50-coa.pdf" class="coa-download" target="_blank" rel="noopener">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Full CoA
+          </a>
+        </div>
+      </div>
+
+      <!-- ─── 2. GLOW ─── -->
+      <div class="coa-card">
+        <p class="lab-tag" style="margin-bottom:0.6rem;">// Specimen Readout · GLOW</p>
+        <h3 class="compound-name">GLOW</h3>
+        <p class="compound-sub">Proprietary Blend · SBL-BBG70</p>
+        <dl class="lab-readout">
+          <dt>Catalog ID</dt>        <dd>SBL-BBG70</dd>
+          <dt>Components</dt>        <dd>GHK-Cu · BPC-157 · TB-500</dd>
+          <dt>Lot Code</dt>          <dd>X7MB-H2H8</dd>
+          <dt>Tested</dt>            <dd>03/02/2026</dd>
+          <dt>Spec (HPLC)</dt>       <dd>&gt; 98.0%</dd>
+          <dt>Measured Purity</dt>   <dd><strong>99.61%</strong></dd>
+          <dt>Form</dt>              <dd>Lyophilized · 70 mg</dd>
+        </dl>
+        <div class="coa-status-row">
+          <span>QC: <span class="pass">CONFORMS</span></span>
+          <a href="/coa/SBL-BBG70-coa.pdf" class="coa-download" target="_blank" rel="noopener">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Full CoA
+          </a>
+        </div>
+      </div>
+
+      <!-- ─── 3. KLOW ─── -->
+      <div class="coa-card">
+        <p class="lab-tag" style="margin-bottom:0.6rem;">// Specimen Readout · KLOW</p>
+        <h3 class="compound-name">KLOW</h3>
+        <p class="compound-sub">Proprietary Blend · SBL-KBT80</p>
+        <dl class="lab-readout">
+          <dt>Catalog ID</dt>        <dd>SBL-KBT80</dd>
+          <dt>Components</dt>        <dd>KPV · GHK-Cu · BPC-157 · TB-500</dd>
+          <dt>Lot Code</dt>          <dd>KSTH-JMKD</dd>
+          <dt>Tested</dt>            <dd>03/25/2026</dd>
+          <dt>Spec (HPLC)</dt>       <dd>&gt; 98.0%</dd>
+          <dt>Measured Purity</dt>   <dd><strong>99.51%</strong></dd>
+          <dt>Form</dt>              <dd>Lyophilized · 80 mg</dd>
+        </dl>
+        <div class="coa-status-row">
+          <span>QC: <span class="pass">CONFORMS</span></span>
+          <a href="/coa/SBL-KBT80-coa.pdf" class="coa-download" target="_blank" rel="noopener">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Full CoA
+          </a>
+        </div>
+      </div>
+
+      <!-- ─── 4. NAD+ ─── -->
+      <div class="coa-card">
+        <p class="lab-tag" style="margin-bottom:0.6rem;">// Specimen Readout · NAD+</p>
+        <h3 class="compound-name">NAD+</h3>
+        <p class="compound-sub">Nicotinamide Adenine Dinucleotide · SBL-NJ500</p>
+        <dl class="lab-readout">
+          <dt>Catalog ID</dt>        <dd>SBL-NJ500</dd>
+          <dt>MW</dt>                <dd>663.4 g/mol</dd>
+          <dt>Lot Code</dt>          <dd>XBTB-AFPG</dd>
+          <dt>Tested</dt>            <dd>05/04/2026</dd>
+          <dt>Spec (HPLC)</dt>       <dd>&gt; 98.0%</dd>
+          <dt>Measured Purity</dt>   <dd><strong>99.68%</strong></dd>
+          <dt>Form</dt>              <dd>Lyophilized · 500 mg</dd>
+        </dl>
+        <div class="coa-status-row">
+          <span>QC: <span class="pass">CONFORMS</span></span>
+          <a href="/coa/SBL-NJ500-coa.pdf" class="coa-download" target="_blank" rel="noopener">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Full CoA
+          </a>
+        </div>
+      </div>
+
+      <!-- ─── 5. Semax ─── -->
+      <div class="coa-card">
+        <p class="lab-tag" style="margin-bottom:0.6rem;">// Specimen Readout · Semax</p>
+        <h3 class="compound-name">Semax</h3>
+        <p class="compound-sub">ACTH(4-10) Heptapeptide Analog · SBL-XA30</p>
+        <dl class="lab-readout">
+          <dt>Catalog ID</dt>        <dd>SBL-XA30</dd>
+          <dt>MW</dt>                <dd>813.93 g/mol</dd>
+          <dt>Lot Code</dt>          <dd>VGU5-X2FK</dd>
+          <dt>Tested</dt>            <dd>05/04/2026</dd>
+          <dt>Spec (HPLC)</dt>       <dd>&gt; 98.0%</dd>
+          <dt>Measured Purity</dt>   <dd><strong>99.57%</strong></dd>
+          <dt>Form</dt>              <dd>Lyophilized · 30 mg</dd>
+        </dl>
+        <div class="coa-status-row">
+          <span>QC: <span class="pass">CONFORMS</span></span>
+          <a href="/coa/SBL-XA30-coa.pdf" class="coa-download" target="_blank" rel="noopener">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Full CoA
+          </a>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="coa-dots" id="coaDots">
+      <button type="button" class="dot active" aria-label="Show CoA 1" onclick="coaGoTo(0)"></button>
+      <button type="button" class="dot" aria-label="Show CoA 2" onclick="coaGoTo(1)"></button>
+      <button type="button" class="dot" aria-label="Show CoA 3" onclick="coaGoTo(2)"></button>
+      <button type="button" class="dot" aria-label="Show CoA 4" onclick="coaGoTo(3)"></button>
+      <button type="button" class="dot" aria-label="Show CoA 5" onclick="coaGoTo(4)"></button>
+    </div>
   </div>
 </section>
 
@@ -321,7 +534,7 @@ footer { border-top: 1px solid var(--hairline); padding: 2.5rem 3rem; display: f
   <div class="section-head">
     <p class="eyebrow">Featured Catalog</p>
     <h2 class="section-title">Engineered for exactitude.</h2>
-    <p class="section-body">A selection from our 10-compound catalog — every batch synthesized to >=99% purity with full Certificate of Analysis documentation. <a href="catalog.html">View full catalog &rarr;</a></p>
+    <p class="section-body">A selection from our 10-compound catalog — every batch synthesized to ≥98% guaranteed HPLC purity (recent lots all measured &gt;99.5%) with full Certificate of Analysis documentation. <a href="catalog.html">View full catalog &rarr;</a></p>
   </div>
 
   <div class="products">
@@ -410,7 +623,7 @@ footer { border-top: 1px solid var(--hairline); padding: 2.5rem 3rem; display: f
     </div>
     <div class="steps">
       <div class="step"><div class="step-num">01</div><div class="step-content"><h4>Solid-Phase Synthesis</h4><p>Fmoc SPPS methodology with real-time coupling monitoring to ensure sequence fidelity at every residue.</p></div></div>
-      <div class="step"><div class="step-num">02</div><div class="step-content"><h4>HPLC Purification</h4><p>Preparative reverse-phase HPLC targeting ≥99% purity, verified by analytical HPLC on every batch.</p></div></div>
+      <div class="step"><div class="step-num">02</div><div class="step-content"><h4>HPLC Purification</h4><p>Preparative reverse-phase HPLC targeting ≥98% guaranteed purity, with recent batches consistently measured &gt;99.5% on analytical HPLC.</p></div></div>
       <div class="step"><div class="step-num">03</div><div class="step-content"><h4>Mass Spectrometry</h4><p>Each lot confirmed by ESI-MS or MALDI-TOF to verify molecular weight and structural integrity.</p></div></div>
       <div class="step"><div class="step-num">04</div><div class="step-content"><h4>CoA &amp; Lyophilization</h4><p>Full Certificate of Analysis with every order. Shipped as lyophilized powder for maximum stability.</p></div></div>
     </div>
@@ -456,6 +669,41 @@ footer { border-top: 1px solid var(--hairline); padding: 2.5rem 3rem; display: f
 document.querySelectorAll('.mobile-nav a').forEach(a => {
   a.addEventListener('click', () => document.getElementById('mob-nav').classList.remove('open'));
 });
+
+// ─── CoA Carousel ──────────────────────────────────────────────────
+// Native CSS scroll-snap handles the swipe/snap behavior. JS only needs
+// to: (a) advance scroll when prev/next arrows or dots are clicked, and
+// (b) keep the dot indicator in sync with the currently-snapped card so
+// users always see which CoA they're on.
+(function setupCoaCarousel() {
+  const car = document.getElementById('coaCarousel');
+  const dots = document.querySelectorAll('#coaDots .dot');
+  if (!car || !dots.length) return;
+
+  function cardWidth() { return car.clientWidth; }
+  function currentIndex() { return Math.round(car.scrollLeft / cardWidth()); }
+
+  // Update the active dot whenever the carousel scrolls (throttled to
+  // animation-frame so swipe gestures don't fire updates every pixel).
+  let raf = null;
+  car.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      const i = currentIndex();
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === i));
+      raf = null;
+    });
+  });
+
+  // Expose the prev/next + go-to handlers as globals so the inline
+  // onclick attributes in the template can find them.
+  window.coaScroll = function (dir) {
+    car.scrollBy({ left: dir * cardWidth(), behavior: 'smooth' });
+  };
+  window.coaGoTo = function (i) {
+    car.scrollTo({ left: i * cardWidth(), behavior: 'smooth' });
+  };
+})();
 </script>
 <script src="/share.js" defer></script>
 <script src="/entry-gate.js" defer></script>
