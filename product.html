@@ -214,8 +214,12 @@ nav { position: sticky; top: 0; left: 0; right: 0; z-index: 100; display: flex; 
 
 .add-btn { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; padding: 1.05rem 1.6rem; background: var(--fog); color: var(--ink); border: none; cursor: pointer; transition: background 0.2s, transform 0.15s; margin-bottom: 0.8rem; width: 100%; }
 .add-btn:hover { background: #3D352C; transform: translateY(-1px); }
-.share-btn { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 0.95rem 1.4rem; background: transparent; color: var(--fog); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.share-btn { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; padding: 0.95rem 1.4rem; background: transparent; color: var(--fog); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; text-decoration: none; box-sizing: border-box; margin-bottom: 0.6rem; }
 .share-btn:hover { border-color: var(--fog); background: rgba(31,27,22,0.04); }
+/* CoA download button: same shape as share button, but a bit more visually
+   weighted (slight dark accent) since CoA proof is a key trust signal. */
+.coa-btn { background: rgba(31,27,22,0.04); }
+.coa-btn:hover { background: rgba(31,27,22,0.09); }
 
 /* Sections */
 .section { padding: 2rem 0; border-top: 1px solid var(--border); }
@@ -409,6 +413,7 @@ const PRODUCTS = {
     price: 75,
     sizeKey: "500mg",
     sizeDisplay: "500 mg / Lyophilized",
+    coaFile: "SBL-NJ500-coa.pdf",
     description: [
       "Nicotinamide adenine dinucleotide (NAD+) in its oxidized form. A central cofactor in cellular redox reactions and the substrate for sirtuins, PARPs, and CD38. Used in research on cellular bioenergetics, NAD-pathway enzymology, and aging biology.",
       "Lyophilized and supplied at high purity for in-vitro applications. Each batch is HPLC-verified.",
@@ -436,6 +441,7 @@ const PRODUCTS = {
     price: 65,
     sizeKey: "50mg",
     sizeDisplay: "50 mg / Lyophilized",
+    coaFile: "SBL-CU50-coa.pdf",
     description: [
       "Glycyl-L-histidyl-L-lysine bound to copper(II). A naturally-occurring tripeptide that complexes with Cu²⁺. Used in research on copper-tripeptide signaling and collagen biology.",
       "Supplied as the Cu²⁺ complex. Each batch is HPLC-verified for the tripeptide moiety with copper content within the documented range.",
@@ -463,6 +469,7 @@ const PRODUCTS = {
     price: 120,
     sizeKey: "70mg",
     sizeDisplay: "70 mg / Lyophilized",
+    coaFile: "SBL-BBG70-coa.pdf",
     description: [
       "GLOW is a proprietary multi-peptide research blend supplied for synthesis verification and characterization studies. Each component is identified by analytical HPLC and mass spectrometry.",
       "Use cases include comparator material for analytical methods development and reference standards for blend-identification workflows.",
@@ -490,6 +497,7 @@ const PRODUCTS = {
     price: 140,
     sizeKey: "80mg",
     sizeDisplay: "80 mg / Lyophilized",
+    coaFile: "SBL-KBT80-coa.pdf",
     description: [
       "KLOW is a proprietary multi-peptide research blend supplied for synthesis verification and characterization studies. Each component is identified by analytical HPLC and mass spectrometry.",
       "Use cases include comparator material for analytical methods development and reference standards for blend-identification workflows.",
@@ -517,6 +525,7 @@ const PRODUCTS = {
     price: 85,
     sizeKey: "30mg",
     sizeDisplay: "30 mg / Lyophilized",
+    coaFile: "SBL-XA30-coa.pdf",
     description: [
       "Semax is a synthetic heptapeptide derived from a fragment of adrenocorticotropic hormone (ACTH 4-10) with a Pro-Gly-Pro C-terminal extension. Used in research on BDNF-pathway modulation and the in-vitro pharmacology of ACTH-derived peptide analogs.",
       "Each batch is HPLC-purified and verified by mass spectrometry.",
@@ -726,6 +735,10 @@ function renderProduct() {
 
         ${oosBanner}
         ${addBtnHtml}
+        ${p.coaFile ? `<a href="/coa/${escapeHtml(p.coaFile)}" class="share-btn coa-btn" target="_blank" rel="noopener" download>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Download Certificate of Analysis (PDF)
+        </a>` : ""}
         <button type="button" class="share-btn" data-share data-share-text="${escapeHtml(p.name)} — research-grade peptide from Stratus Biolabs">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           Share This Product
