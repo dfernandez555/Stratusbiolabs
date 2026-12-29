@@ -7,6 +7,8 @@
 // but never throw, so an email outage doesn't break checkout or webhook
 // processing.
 
+import { orderIdToRapidNumeric } from "./rapid.js";
+
 const RESEND_API = "https://api.resend.com/emails";
 
 // We send "from" an address at the root domain — Resend uses the verified
@@ -20,13 +22,16 @@ const REPLY_TO = "info@stratusbiolabs.com";
 // env var if you want a different inbox (e.g. once Martin needs alerts too).
 const DEFAULT_ADMIN_INBOX = "info@stratusbiolabs.com";
 
+// Who at Rapid can stop a shipment. Override via RAPID_CANCEL_EMAIL.
+const DEFAULT_RAPID_CANCEL_INBOX = "elena@rapidfulfillment.com";
+
 /**
  * Send an email via Resend.
  * @param {object} env  - Cloudflare Pages env (must contain RESEND_API_KEY)
- * @param {object} opts - { to, subject, html, text? }
+ * @param {object} opts - { to, cc?, subject, html, text? }
  * @returns {Promise<{ok: boolean, id?: string, error?: string}>}
  */
-export async function sendEmail(env, { to, subject, html, text }) {
+export async function sendEmail(env, { to, cc, subject, html, text }) {
   if (!env.RESEND_API_KEY) {
     console.warn("RESEND_API_KEY not configured; skipping email", { to, subject });
     return { ok: false, error: "RESEND_API_KEY not set" };
@@ -45,6 +50,7 @@ export async function sendEmail(env, { to, subject, html, text }) {
       body: JSON.stringify({
         from: FROM,
         to: [to],
+        ...(cc ? { cc: [cc] } : {}),
         reply_to: REPLY_TO,
         subject,
         html,
@@ -798,4 +804,38 @@ export async function sendAdminOrderNotificationEmail(env, { order }) {
     subject: `${subjectPrefix} $${(Number(order.total) || 0).toFixed(2)} — ${orderId}`,
     html,
   });
+}
+
+/**
+ * "DO NOT SHIP" email to Rapid, copied to admin. Backup for when their API
+ * doesn't confirm a cancel. Stamps the outcome on the order (caller saves it)
+ * and sends at most once per order.
+ */
+export async function sendRapidDoNotShipEmail(env, { order }) {
+  if (order.rapidCancelEmailSentAt) return { ok: true, alreadySent: true };
+  const orderId = order.orderId;
+  const rapidId = `${parseInt(env.RAPID_ORDER_PREFIX) || 115}-${orderIdToRapidNumeric(orderId)}`;
+  const addr = order.shippingAddress || {};
+  const items = (Array.isArray(order.items) ? order.items : [])
+    .map(it => `${esc(it.qty)} x ${esc(it.name || it.sku)}${it.sizeKey ? ` (${esc(it.sizeKey)})` : ""}`)
+    .join("<br>");
+  const html = `<p><strong>Please do not ship this order. It has been cancelled.</strong></p>
+<p>Rapid order: <strong>${esc(rapidId)}</strong> <br>Our order: <strong>${esc(orderId)}</strong> <br>
+Customer: ${esc(`${addr.firstName || ""} ${addr.lastName || ""}`.trim() || "—")}</p>
+<p>${items}</p>
+<p>We sent a cancel request through your API but did not get a confirmation back. Please cancel it on your side and reply to confirm, or let us know if it has already shipped.</p>
+<p>Thank you, <br>Stratus Biolabs</p>`;
+  const result = await sendEmail(env, {
+    to: env.RAPID_CANCEL_EMAIL || DEFAULT_RAPID_CANCEL_INBOX,
+    cc: env.ADMIN_NOTIFICATION_EMAIL || DEFAULT_ADMIN_INBOX,
+    subject: `DO NOT SHIP - cancelled order ${rapidId} (${orderId})`,
+    html,
+  });
+  if (result.ok) {
+    order.rapidCancelEmailSentAt = new Date().toISOString();
+    order.rapidCancelEmailError = null;
+  } else {
+    order.rapidCancelEmailError = String(result.error).slice(0, 200);
+  }
+  return result;
 }

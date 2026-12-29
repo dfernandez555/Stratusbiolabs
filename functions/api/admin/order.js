@@ -29,6 +29,7 @@
 // reconstruct order history later if needed.
 
 import { rapidCancelOrder, rapidCancelState, orderIdToRapidNumeric } from "../../_lib/rapid.js";
+import { sendRapidDoNotShipEmail } from "../../_lib/resend.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -151,7 +152,12 @@ export async function onRequestPost({ request, env }) {
     order.cancelledAt = now;
     if (reason) order.cancelReason = reason;
 
+    // Save first so a slow or failed email can't lose the cancellation.
     await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
+    if (rapidCancelError) {
+      await sendRapidDoNotShipEmail(env, { order });
+      await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
+    }
 
     return json({
       ok: true,
@@ -160,6 +166,7 @@ export async function onRequestPost({ request, env }) {
       wasDispatched,
       rapidCancelled,                  // true if SOAP cancel succeeded
       rapidCancelError,                // populated if SOAP cancel failed
+      rapidEmailed: !!order.rapidCancelEmailSentAt,  // DO NOT SHIP backup email went out
       warning: rapidCancelError
         ? `Rapid SOAP cancel failed: ${rapidCancelError}. Verify the order is cancelled in the Rapid CRM manually.`
         : null,
@@ -174,8 +181,9 @@ export async function onRequestPost({ request, env }) {
   if (action === "retry_rapid_cancel") {
     const result = await rapidCancelOrder(env, orderIdToRapidNumeric(orderId));
     stampRapidCancel(order, result);
+    if (!result.ok) await sendRapidDoNotShipEmail(env, { order });
     await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
-    return json({ ok: true, orderId, action, rapidCancelled: result.ok, rapidCancelError: result.ok ? null : result.error });
+    return json({ ok: true, orderId, action, rapidCancelled: result.ok, rapidEmailed: !!order.rapidCancelEmailSentAt, rapidCancelError: result.ok ? null : result.error });
   }
 
   if (action === "confirm_rapid_cancel") {

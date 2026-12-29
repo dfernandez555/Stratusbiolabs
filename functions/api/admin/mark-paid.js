@@ -2,7 +2,7 @@
 //
 // POST /api/admin/mark-paid
 // Header: X-Admin-Password: <password>   (or password in body for legacy callers)
-// Body: { orderId, paymentChannel, paymentReference, note? }
+// Body: { orderId, paymentChannel, paymentReference, note?, confirmDuplicate? }
 //   paymentChannel ∈ { 'Cash App', 'Zelle', 'Other' }  (UI-validated, server re-checks)
 //   paymentReference = sender name / txn id / free-form (depends on channel)
 //
@@ -28,6 +28,50 @@ function isAuthed(request, env, bodyPwd) {
   if (!env.ADMIN_PASSWORD) return false;
   const hdr = request.headers.get("X-Admin-Password") || "";
   return (hdr === env.ADMIN_PASSWORD) || (bodyPwd === env.ADMIN_PASSWORD);
+}
+
+const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// Find already-paid orders this one may duplicate: same customer with an
+// overlapping item, placed within 24h, or the same payment reference used
+// within 24h (one payment applied to two orders). References are often just
+// the sender's name, so an older match is only a repeat customer.
+async function findLikelyDuplicates(env, order, paymentReference) {
+  const now = Date.now();
+  const created = Date.parse(order.createdAt);
+  const near = (a, b) => Math.abs(a - b) <= DUPLICATE_WINDOW_MS;
+  const norm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const person = o => {
+    const a = o.shippingAddress || {};
+    return a.lastName && a.zip ? norm(`${a.firstName} ${a.lastName} ${a.zip}`) : "";
+  };
+  const skus = new Set((order.items || []).map(it => it.sku));
+
+  const months = new Set([created - DUPLICATE_WINDOW_MS, created, created + DUPLICATE_WINDOW_MS, now - DUPLICATE_WINDOW_MS, now]
+    .filter(t => !isNaN(t)).map(t => new Date(t).toISOString().slice(0, 7)));
+  const ids = new Set();
+  for (const m of months) {
+    const idx = await env.STRATUS_DATA.list({ prefix: `order-month:${m}:`, limit: 1000 });
+    for (const k of idx.keys) ids.add(k.name.split(":").pop());
+  }
+  ids.delete(order.orderId);
+  const others = await Promise.all([...ids].map(id => env.STRATUS_DATA.get(`order:${id}`).then(s => s ? JSON.parse(s) : null)));
+
+  const found = [];
+  for (const o of others) {
+    if (!o || o.status === "cancelled" || o.paymentStatus !== "paid") continue;
+    const sameCustomer = (norm(o.customerEmail) && norm(o.customerEmail) === norm(order.customerEmail)) ||
+                         (person(o) && person(o) === person(order));
+    const reasons = [];
+    if (sameCustomer && near(Date.parse(o.createdAt), created) && (o.items || []).some(it => skus.has(it.sku))) {
+      reasons.push("same customer, similar items, placed within 24 hours");
+    }
+    if (norm(o.paymentReference) === norm(paymentReference) && near(Date.parse(o.paymentReceivedAt), now)) {
+      reasons.push("same payment reference used within 24 hours");
+    }
+    if (reasons.length) found.push({ orderId: o.orderId, total: o.total, createdAt: o.createdAt, reasons });
+  }
+  return found;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -60,6 +104,16 @@ export async function onRequestPost({ request, env }) {
   // Refuse on anything other than invoice-style awaiting_payment to keep semantics clean.
   if (order.paymentStatus !== "awaiting_payment") {
     return json({ ok: false, error: `Order is in state '${order.paymentStatus || "unknown"}'. Only awaiting_payment orders can be marked paid.` }, 409);
+  }
+
+  if (body?.confirmDuplicate !== true) {
+    let duplicates = [];
+    // Best-effort: a failed lookup shouldn't stop admin from taking a payment.
+    try { duplicates = await findLikelyDuplicates(env, order, paymentReference); }
+    catch (e) { console.warn("Duplicate check failed", e); }
+    if (duplicates.length) {
+      return json({ ok: false, needsConfirm: true, duplicates, error: "This may be a duplicate order." }, 409);
+    }
   }
 
   const now = new Date().toISOString();

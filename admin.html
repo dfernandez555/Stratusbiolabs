@@ -825,7 +825,7 @@ function updateMarkPaidHint() {
   }
 }
 
-async function submitMarkPaid() {
+async function submitMarkPaid(confirmDuplicate = false) {
   if (!_markPaidCtx) return;
   const { orderId } = _markPaidCtx;
   const channel = document.getElementById('mp-channel').value;
@@ -862,9 +862,20 @@ async function submitMarkPaid() {
     const res = await fetch('/api/admin/mark-paid', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Password': password },
-      body: JSON.stringify({ orderId, paymentChannel: channel, paymentReference: reference, note }),
+      body: JSON.stringify({ orderId, paymentChannel: channel, paymentReference: reference, note, confirmDuplicate }),
     });
     const d = await res.json();
+    if (d.needsConfirm) {
+      btn.disabled = false;
+      btn.textContent = 'Mark Paid';
+      const list = d.duplicates.map(x => `${x.orderId} ($${(Number(x.total)||0).toFixed(2)}, ${new Date(x.createdAt).toLocaleString()})\n  ${x.reasons.join('; ')}`).join('\n\n');
+      if (confirm(`POSSIBLE DUPLICATE\n\n${orderId} looks like an order you already marked paid:\n\n${list}\n\nMarking it paid sends it to Rapid to ship. Did you receive a SEPARATE payment for ${orderId}?`)) {
+        return submitMarkPaid(true);
+      }
+      err.textContent = 'Not marked paid: possible duplicate. Cancel this order if it was placed by mistake.';
+      err.classList.add('show');
+      return;
+    }
     if (!d.ok) {
       err.textContent = 'Mark-paid failed: ' + (d.error || 'unknown error');
       err.classList.add('show');
@@ -1046,6 +1057,8 @@ function renderOrderDetails(o) {
     ${cancelWarning ? `<div class="cancel-warn-box" role="alert"><strong>${cancelWarning.label}.</strong> ${cancelWarning.text}
       ${o.trackingNumber ? `<br>Tracking: ${escapeHtml(o.trackingNumber)}` : ''}
       ${o.rapidCancelError ? `<br><span class="cancel-warn-detail">${escapeHtml(o.rapidCancelError)}</span>` : ''}
+      ${o.rapidCancelState === 'unconfirmed' && o.rapidCancelEmailSentAt ? `<br>"Do not ship" email sent to Rapid ${new Date(o.rapidCancelEmailSentAt).toLocaleString()}. Watch for their reply.` : ''}
+      ${o.rapidCancelState === 'unconfirmed' && !o.rapidCancelEmailSentAt ? `<br><strong>No "do not ship" email has gone to Rapid${o.rapidCancelEmailError ? ' (sending failed)' : ''}. Call or email them now.</strong>` : ''}
     </div>` : ''}
     <div class="details-section">
       <div class="details-section-title">// Customer</div>
@@ -1289,7 +1302,7 @@ async function submitCancel() {
     // alone is too easy to miss.
     closeCancelConfirm();
     closeDetails();
-    showToast(`Order ${orderId} cancelled${d.rapidCancelled ? ' (confirmed by Rapid ✓)' : d.rapidCancelError ? ' here, but NOT at Rapid' : ''}.`, d.rapidCancelError ? 'error' : 'success');
+    showToast(`Order ${orderId} cancelled${d.rapidCancelled ? ' (confirmed by Rapid ✓)' : d.rapidCancelError ? (d.rapidEmailed ? ' here. Rapid has not confirmed, so we emailed them' : ' here, but NOT at Rapid') : ''}.`, d.rapidCancelError ? 'error' : 'success');
     if (d.rapidCancelError) openDetails(orderId);
     loadStats();
   } catch (e) {

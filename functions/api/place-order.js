@@ -425,6 +425,11 @@ export async function onRequestPost({ request, env }) {
     latest.rapidCancelConfirmedAt = null;
     latest.rapidCancelError = "Order reached Rapid while it was being cancelled. Retry the Rapid cancel.";
     await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(latest));
+    // An earlier email may predate Rapid having the order, so send a fresh one.
+    latest.rapidCancelEmailSentAt = null;
+    const { sendRapidDoNotShipEmail } = await import("../_lib/resend.js");
+    await sendRapidDoNotShipEmail(env, { order: latest });
+    await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(latest));
     return json({ ok: false, error: latest.rapidCancelError, retryable: false }, 409);
   }
 
