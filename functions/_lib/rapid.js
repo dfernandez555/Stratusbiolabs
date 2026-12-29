@@ -81,10 +81,10 @@ export async function rapidLogout(env, sessionId) {
 
 /**
  * Cancel an order on the Rapid side.
- * @returns { ok: true } on success
- *          { ok: false, error: "..." } on failure (e.g. order already shipped,
- *          method not supported, network issue). Caller decides whether to
- *          still mark the order cancelled locally.
+ * @returns { ok: true } ONLY when Rapid explicitly answers true
+ *          { ok: false, error: "..." } on anything else (order already shipped,
+ *          method not supported, network issue, unrecognized reply). Caller
+ *          decides whether to still mark the order cancelled locally.
  *
  * Method guess: `orders_cancel`. If Rapid returns a "Procedure not found"
  * SOAP fault, the error message will say exactly that so admin can ask
@@ -101,16 +101,39 @@ export async function rapidCancelOrder(env, orderIdNumeric) {
       `<sessionId xsi:type="xsd:string">${escapeXml(sessionId)}</sessionId>` +
       `<orderId xsi:type="xsd:string">${escapeXml(String(orderIdNumeric))}</orderId>`;
     const xml = await soapCall(env, "orders_cancel", params);
-    // Success indicator: a <return>true</return> or just non-fault response.
-    const success = /<(?:[a-z0-9:]+:)?return[^>]*>(true|1)<\/(?:[a-z0-9:]+:)?return>/i.test(xml) ||
-                    !/<faultstring/i.test(xml);
-    if (!success) return { ok: false, error: `orders_cancel returned non-true: ${xml.slice(0, 300)}` };
+    // Require an explicit true. "No SOAP fault" is NOT success: Rapid answers
+    // <result>false</result> without a fault, and treating that as cancelled
+    // let orders ship after admin showed them as cancelled. orders_new replies
+    // in <result>, so accept that as well as <return>.
+    const resultVal = (parseElementValue(xml, "result") || parseElementValue(xml, "return") || "").trim().toLowerCase();
+    if (resultVal !== "true" && resultVal !== "1") {
+      return { ok: false, error: `Rapid did not confirm the cancel. Reply: ${xml.slice(0, 300)}` };
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
   } finally {
     if (sessionId) await rapidLogout(env, sessionId);
   }
+}
+
+/**
+ * Where a locally-cancelled order stands on the Rapid side.
+ * @returns null          not cancelled, or never reached Rapid
+ *          "confirmed"   Rapid confirmed the cancel
+ *          "shipped"     it shipped anyway
+ *          "unconfirmed" Rapid may still ship it, admin needs to act
+ *
+ * Only rapidCancelConfirmedAt counts as proof. Older records may carry
+ * rapidCancelSynced=true from when any fault-free reply counted as success.
+ */
+export function rapidCancelState(order) {
+  if (order.status !== "cancelled" && order.paymentStatus !== "cancelled") return null;
+  if (order.shippedAt || order.trackingNumber) return "shipped";
+  if (order.rapidCancelConfirmedAt || order.cancelSyncedFrom === "rapid") return "confirmed";
+  const reachedRapid = order.rapidStatus === "dispatched_then_cancelled" ||
+                       !!order.rapidDispatchedAt || !!order.rapidCancelSynced || !!order.rapidCancelError;
+  return reachedRapid ? "unconfirmed" : null;
 }
 
 /**

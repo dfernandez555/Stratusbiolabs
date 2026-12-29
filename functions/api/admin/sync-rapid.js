@@ -17,7 +17,7 @@
 // our admin reflects it). We don't push status changes the other way here
 // — that's what /api/admin/order action=cancel does.
 
-import { rapidGetOrderStatus, orderIdToRapidNumeric } from "../../_lib/rapid.js";
+import { rapidGetOrderStatus, rapidCancelState, orderIdToRapidNumeric } from "../../_lib/rapid.js";
 import { sendOrderShippedEmail } from "../../_lib/resend.js";
 
 function json(data, status = 200) {
@@ -45,6 +45,14 @@ function reconcile(order, rapidStatus) {
     updates.cancelledAt = order.cancelledAt || new Date().toISOString();
     updates.cancelReason = order.cancelReason || `Cancelled in Rapid CRM (raw status: ${rapidStatus.rawStatus || "—"})`;
     updates.cancelSyncedFrom = "rapid";
+    changed = true;
+  }
+
+  // Cancelled here but never confirmed → Rapid has now confirmed it.
+  if (rapidStatus.status === "cancelled" && rapidCancelState(order) === "unconfirmed") {
+    updates.rapidCancelConfirmedAt = new Date().toISOString();
+    updates.rapidCancelConfirmedBy = "rapid_sync";
+    updates.rapidCancelError = null;
     changed = true;
   }
 

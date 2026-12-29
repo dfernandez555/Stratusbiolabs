@@ -13,6 +13,7 @@
 //
 // Admin password is stored as a Cloudflare Pages env var: ADMIN_PASSWORD.
 
+import { rapidCancelState } from "../../_lib/rapid.js";
 import { SKU_TABLE, SHIPPING_COST } from "../../_lib/pricing.js";
 
 function json(data, status = 200) {
@@ -308,6 +309,7 @@ export async function onRequestGet({ request, env }) {
       rapidError: o.rapidError || null,
       rapidDispatchedAt: o.rapidDispatchedAt || null,
       cancelledAt: o.cancelledAt || null,
+      rapidCancelState: rapidCancelState(o),
     })),
   });
 }

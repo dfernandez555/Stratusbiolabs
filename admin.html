@@ -140,6 +140,9 @@ table td.num { font-family: 'JetBrains Mono', monospace; text-align: right; }
 .details-item-total { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; white-space: nowrap; }
 .details-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--hairline); }
 .details-actions .modal-btn { flex: 1; min-width: 130px; padding: 0.85rem 0.8rem; font-size: 0.66rem; }
+.cancel-warn-box { background: rgba(196,65,65,0.08); border: 1px solid #c44141; color: #a83434; padding: 0.9rem 1rem; margin-bottom: 1.1rem; font-size: 0.85rem; line-height: 1.5; }
+.cancel-warn-detail { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; word-break: break-word; }
+.pill.cancel-warn { background: #c44141; color: #fff; border-color: #c44141; }
 .modal-btn-danger { background: #c44141; color: #fff; }
 .modal-btn-danger:hover { background: #a83434; }
 .modal-btn-warn { background: rgba(229,165,57,0.15); color: #9a6a17; border: 1px solid rgba(229,165,57,0.4); }
@@ -732,6 +735,8 @@ async function loadStats() {
                           : o.paymentMethod === 'btcbuddies' ? 'BTC Buddies (Zelle)'
                           : '';
         actionBtn = `<button class="mark-paid-btn" onclick="markPaid('${o.orderId}', ${o.total || 0}, '${methodLabel}')">Mark Paid</button>`;
+      } else if (o.status === 'cancelled' || ps === 'cancelled') {
+        if (o.rapidCancelState === 'unconfirmed') actionBtn = `<button class="toggle-btn" onclick="openDetails('${o.orderId}')">Review</button>`;
       } else if (rs !== 'dispatched') {
         const title = o.rapidError ? o.rapidError.replace(/"/g, '&quot;') : 'Dispatch to Rapid';
         actionBtn = `<button class="toggle-btn" title="${title}" onclick="dispatchOrder('${o.orderId}')">${rs === 'failed' ? 'Retry' : 'Dispatch'}</button>`;
@@ -745,7 +750,7 @@ async function loadStats() {
           <td data-label="Total" class="num">$${FMT_USD(o.total)}</td>
           <td data-label="Commission" class="num">${o.commissionOwed ? '$' + FMT_USD(o.commissionOwed) : '—'}</td>
           <td data-label="Payment"><span class="pill ${payPillClass}">${ps.replace('_',' ')}</span></td>
-          <td data-label="Rapid"><span class="pill ${rapidPillClass}">${rs}</span></td>
+          <td data-label="Rapid">${CANCEL_WARNINGS[o.rapidCancelState] ? `<span class="pill cancel-warn">${CANCEL_WARNINGS[o.rapidCancelState].label}</span>` : `<span class="pill ${rapidPillClass}">${rs}</span>`}</td>
           <td class="action-cell">${actionBtn}</td></tr>`;
     }).join('');
   } else {
@@ -892,13 +897,26 @@ document.addEventListener('keydown', (e) => {
 // Back-compat wrapper for the existing `onclick="markPaid(...)"` attrs in render code.
 function markPaid(orderId, total, expectedChannel) { openMarkPaid(orderId, total, expectedChannel); }
 
+// Cancelled here, but not (or not known to be) cancelled at Rapid.
+const CANCEL_WARNINGS = {
+  unconfirmed: {
+    label: 'Not cancelled at Rapid',
+    text: 'Rapid has not confirmed this cancellation, so the order may still ship. Retry below, or contact Rapid directly and click "Rapid Confirmed" once they confirm it.',
+  },
+  shipped: {
+    label: 'Shipped anyway',
+    text: 'This order is cancelled here, but Rapid shipped it.',
+  },
+};
+
 // ─── Order Details modal ──────────────────────────────────────────
 // Fetches the full order record from /api/admin/order?orderId=...
 // Renders a 5-section breakdown + state-aware action buttons:
 //   awaiting_payment        -> [Mark Paid]      [Cancel Order]
 //   paid + not dispatched   -> [Un-mark Paid]   [Cancel Order]
 //   paid + dispatched       -> [Cancel Order]   (warns about Rapid)
-//   cancelled               -> read-only, no actions
+//   cancelled               -> read-only, unless Rapid hasn't confirmed the
+//                              cancel -> [Retry Rapid Cancel] [Rapid Confirmed]
 let _detailsCtx = null;
 
 async function openDetails(orderId) {
@@ -1022,7 +1040,13 @@ function renderOrderDetails(o) {
   const payPillClass = ps === 'paid' ? 'active' : (ps === 'awaiting_payment' ? 'pending-pay' : 'disabled');
   const rapidPillClass = rs === 'dispatched' ? 'active' : (rs === 'failed' ? 'disabled' : '');
 
+  const cancelWarning = CANCEL_WARNINGS[o.rapidCancelState];
+
   document.getElementById('details-body').innerHTML = `
+    ${cancelWarning ? `<div class="cancel-warn-box" role="alert"><strong>${cancelWarning.label}.</strong> ${cancelWarning.text}
+      ${o.trackingNumber ? `<br>Tracking: ${escapeHtml(o.trackingNumber)}` : ''}
+      ${o.rapidCancelError ? `<br><span class="cancel-warn-detail">${escapeHtml(o.rapidCancelError)}</span>` : ''}
+    </div>` : ''}
     <div class="details-section">
       <div class="details-section-title">// Customer</div>
       <div class="details-grid">
@@ -1108,6 +1132,7 @@ function renderOrderDetails(o) {
       <div class="details-section-title">// Cancellation</div>
       <div class="details-grid">
         <div class="details-row"><span class="details-row-label">Cancelled at</span><span class="details-row-value">${new Date(o.cancelledAt).toLocaleString()}</span></div>
+        ${o.rapidCancelConfirmedAt ? `<div class="details-row"><span class="details-row-label">Confirmed at Rapid</span><span class="details-row-value">${new Date(o.rapidCancelConfirmedAt).toLocaleString()}</span></div>` : ''}
         ${o.cancelReason ? `<div class="details-row full"><span class="details-row-label">Reason</span><span class="details-row-value">${escapeHtml(o.cancelReason)}</span></div>` : ''}
       </div>
     </div>` : ''}
@@ -1116,7 +1141,10 @@ function renderOrderDetails(o) {
   // Build state-aware action buttons
   const acts = [];
   if (isCancelled) {
-    // No actions on cancelled orders
+    if (o.rapidCancelState === 'unconfirmed') {
+      acts.push(`<button class="modal-btn modal-btn-danger" onclick="settleRapidCancel('${o.orderId}', 'retry_rapid_cancel', this)">Retry Rapid Cancel</button>`);
+      acts.push(`<button class="modal-btn modal-btn-secondary" onclick="settleRapidCancel('${o.orderId}', 'confirm_rapid_cancel', this)">Rapid Confirmed</button>`);
+    }
   } else {
     if (isAwaiting) {
       const expectedChannel = o.paymentMethod === 'cashapp'    ? 'Cash App'
@@ -1166,6 +1194,28 @@ async function resendOrderEmail(orderId) {
   }
 }
 
+async function settleRapidCancel(orderId, action, btn) {
+  if (action === 'confirm_rapid_cancel' &&
+      !confirm(`Has Rapid told you that ${orderId} is cancelled on their side?\n\nThis clears the warning. It does not contact Rapid.`)) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/admin/order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': password },
+      body: JSON.stringify({ orderId, action }),
+    });
+    const d = await res.json();
+    if (!d.ok) { showToast('Failed: ' + (d.error || 'unknown'), 'error'); btn.disabled = false; return; }
+    if (d.rapidCancelError) showToast(`Rapid still has not confirmed the cancel for ${orderId}.`, 'error');
+    else showToast(`${orderId} is confirmed cancelled at Rapid.`, 'success');
+    openDetails(orderId);
+    loadStats();
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'error');
+    btn.disabled = false;
+  }
+}
+
 async function unmarkPaid(orderId) {
   if (!confirm('Un-mark this order as paid?\n\nThe order will return to "Awaiting Payment" status. Dispatch to Rapid will be blocked until you mark it paid again.')) return;
   try {
@@ -1193,7 +1243,7 @@ function cancelOrder(orderId, alreadyDispatched) {
   document.getElementById('cancel-order-id').textContent = orderId;
   const warning = document.getElementById('cancel-warning-text');
   if (alreadyDispatched) {
-    warning.innerHTML = '<strong style="color:#c44141;">This order has already been dispatched to Rapid Fulfillment.</strong> Cancelling here also cancels it on the Rapid side via their SOAP API. Any payment the customer made will need to be refunded manually.';
+    warning.innerHTML = '<strong style="color:#c44141;">This order has already been dispatched to Rapid Fulfillment.</strong> Cancelling here also asks Rapid to cancel it, but it may still ship unless they confirm. Any payment the customer made will need to be refunded manually.';
   } else {
     warning.innerHTML = 'This cannot be undone. The order will be marked cancelled in our system AND on the Rapid side (if it had been queued there). Any payment the customer made will need to be refunded manually.';
   }
@@ -1234,12 +1284,13 @@ async function submitCancel() {
       return;
     }
     // Success path: close BOTH modals (cancel confirm + order details)
-    // and drop the admin back on the dashboard with a toast. No re-render
-    // of the now-cancelled order in the details modal — the order is dead,
-    // there's nothing more to do with it.
+    // and drop the admin back on the dashboard with a toast. If Rapid didn't
+    // confirm, reopen the details instead: it may still ship, and a toast
+    // alone is too easy to miss.
     closeCancelConfirm();
     closeDetails();
-    showToast(`Order ${orderId} cancelled${d.rapidCancelled ? ' (Rapid sync ✓)' : d.rapidCancelError ? ' (Rapid sync failed — verify manually)' : ''}.`, d.rapidCancelError ? 'error' : 'success');
+    showToast(`Order ${orderId} cancelled${d.rapidCancelled ? ' (confirmed by Rapid ✓)' : d.rapidCancelError ? ' here, but NOT at Rapid' : ''}.`, d.rapidCancelError ? 'error' : 'success');
+    if (d.rapidCancelError) openDetails(orderId);
     loadStats();
   } catch (e) {
     err.textContent = 'Network error: ' + e.message;

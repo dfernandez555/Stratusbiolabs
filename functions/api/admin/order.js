@@ -5,7 +5,7 @@
 //
 // POST /api/admin/order
 //      Body: { orderId, action, reason? }
-//      action ∈ { 'unmark_paid', 'cancel' }
+//      action ∈ { 'unmark_paid', 'cancel', 'retry_rapid_cancel', 'confirm_rapid_cancel' }
 //
 //      'unmark_paid' — flips paymentStatus back to 'awaiting_payment' and re-blocks
 //                      Rapid dispatch. Only valid if the order isn't yet dispatched
@@ -19,10 +19,16 @@
 //                      side effects (refunds, restocking) that should be a human
 //                      decision.
 //
-// Both actions stamp an audit trail (cancelledAt, unmarkedPaidAt) so we can
+//      'retry_rapid_cancel'   — re-sends the cancel to Rapid for an order that is
+//                               cancelled here but not confirmed there.
+//
+//      'confirm_rapid_cancel' — admin verified the cancel with Rapid directly
+//                               (CRM or email). Clears the unconfirmed warning.
+//
+// All actions stamp an audit trail (cancelledAt, unmarkedPaidAt) so we can
 // reconstruct order history later if needed.
 
-import { rapidCancelOrder, orderIdToRapidNumeric } from "../../_lib/rapid.js";
+import { rapidCancelOrder, rapidCancelState, orderIdToRapidNumeric } from "../../_lib/rapid.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -34,6 +40,17 @@ function isAuthed(request, env, bodyPwd) {
   if (!env.ADMIN_PASSWORD) return false;
   const hdr = request.headers.get("X-Admin-Password") || "";
   return (hdr === env.ADMIN_PASSWORD) || (bodyPwd === env.ADMIN_PASSWORD);
+}
+
+// Record the outcome of a cancel request to Rapid on the order.
+function stampRapidCancel(order, result) {
+  order.rapidCancelAttemptedAt = new Date().toISOString();
+  order.rapidCancelSynced = result.ok || null;
+  order.rapidCancelError = result.ok ? null : result.error;
+  if (result.ok) {
+    order.rapidCancelConfirmedAt = order.rapidCancelAttemptedAt;
+    order.rapidCancelConfirmedBy = "rapid_api";
+  }
 }
 
 // ── GET: fetch full order detail ────────────────────────────────────
@@ -52,7 +69,7 @@ export async function onRequestGet({ request, env }) {
   try { order = JSON.parse(raw); }
   catch { return json({ ok: false, error: "Order record corrupted" }, 500); }
 
-  return json({ ok: true, order });
+  return json({ ok: true, order: { ...order, rapidCancelState: rapidCancelState(order) } });
 }
 
 // ── POST: state actions ─────────────────────────────────────────────
@@ -68,8 +85,8 @@ export async function onRequestPost({ request, env }) {
   const reason = clean(body?.reason, 400);
 
   if (!orderId) return json({ ok: false, error: "Missing orderId" }, 400);
-  if (!["unmark_paid", "cancel"].includes(action)) {
-    return json({ ok: false, error: "Invalid action. Must be 'unmark_paid' or 'cancel'." }, 400);
+  if (!["unmark_paid", "cancel", "retry_rapid_cancel", "confirm_rapid_cancel"].includes(action)) {
+    return json({ ok: false, error: "Invalid action." }, 400);
   }
 
   const raw = await env.STRATUS_DATA.get(`order:${orderId}`);
@@ -105,7 +122,11 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "cancel") {
-    // Cancellation is allowed from any state — admin's call.
+    // Cancellation is allowed from any live state — admin's call. Repeating it
+    // would lose track of whether the order had reached Rapid.
+    if (order.status === "cancelled") {
+      return json({ ok: false, error: "Order is already cancelled." }, 409);
+    }
     const wasDispatched = order.rapidStatus === "dispatched";
     const wasInRapidQueue = wasDispatched || order.rapidStatus === "dispatching" || order.rapidStatus === "failed";
 
@@ -116,15 +137,12 @@ export async function onRequestPost({ request, env }) {
     let rapidCancelled = false;
     let rapidCancelError = null;
     if (wasInRapidQueue) {
-      const numericId = orderIdToRapidNumeric(orderId);
-      const result = await rapidCancelOrder(env, numericId);
-      if (result.ok) {
-        rapidCancelled = true;
-      } else {
-        rapidCancelError = result.error;
-        // We still proceed with the local cancel below. Admin will see the
-        // sync failure in the response and can manually verify in Rapid CRM.
-      }
+      const result = await rapidCancelOrder(env, orderIdToRapidNumeric(orderId));
+      // On failure we still proceed with the local cancel below. The order
+      // stays flagged as unconfirmed in admin until Rapid confirms.
+      stampRapidCancel(order, result);
+      rapidCancelled = result.ok;
+      if (!result.ok) rapidCancelError = result.error;
     }
 
     order.status = "cancelled";
@@ -132,8 +150,6 @@ export async function onRequestPost({ request, env }) {
     order.rapidStatus = wasDispatched ? "dispatched_then_cancelled" : "cancelled";
     order.cancelledAt = now;
     if (reason) order.cancelReason = reason;
-    order.rapidCancelSynced = rapidCancelled || null;
-    if (rapidCancelError) order.rapidCancelError = rapidCancelError;
 
     await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
 
@@ -148,5 +164,24 @@ export async function onRequestPost({ request, env }) {
         ? `Rapid SOAP cancel failed: ${rapidCancelError}. Verify the order is cancelled in the Rapid CRM manually.`
         : null,
     });
+  }
+
+  // Remaining actions settle a cancel that Rapid hasn't confirmed.
+  if (rapidCancelState(order) !== "unconfirmed") {
+    return json({ ok: false, error: "This order has no unconfirmed Rapid cancellation." }, 409);
+  }
+
+  if (action === "retry_rapid_cancel") {
+    const result = await rapidCancelOrder(env, orderIdToRapidNumeric(orderId));
+    stampRapidCancel(order, result);
+    await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
+    return json({ ok: true, orderId, action, rapidCancelled: result.ok, rapidCancelError: result.ok ? null : result.error });
+  }
+
+  if (action === "confirm_rapid_cancel") {
+    order.rapidCancelConfirmedAt = now;
+    order.rapidCancelConfirmedBy = "admin";
+    await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(order));
+    return json({ ok: true, orderId, action });
   }
 }

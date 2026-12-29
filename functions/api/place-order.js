@@ -411,6 +411,23 @@ export async function onRequestPost({ request, env }) {
   order.rapidOrderId = returnedOrderId
     || String(parseInt(String(orderId).replace(/[^0-9]/g, "")) || "");
 
+  // Admin may have cancelled while the SOAP call was in flight. Writing our
+  // stale copy back would silently undo that, so keep the cancelled record,
+  // note that Rapid now has the order, and leave it flagged as unconfirmed.
+  const latestRaw = await env.STRATUS_DATA.get(`order:${orderId}`);
+  const latest = latestRaw ? JSON.parse(latestRaw) : null;
+  if (latest && latest.status === "cancelled") {
+    latest.rapidStatus = "dispatched_then_cancelled";
+    latest.rapidDispatchedAt = order.rapidDispatchedAt;
+    latest.rapidOrderId = order.rapidOrderId;
+    // Any earlier confirmation predates Rapid accepting the order.
+    latest.rapidCancelSynced = null;
+    latest.rapidCancelConfirmedAt = null;
+    latest.rapidCancelError = "Order reached Rapid while it was being cancelled. Retry the Rapid cancel.";
+    await env.STRATUS_DATA.put(`order:${orderId}`, JSON.stringify(latest));
+    return json({ ok: false, error: latest.rapidCancelError, retryable: false }, 409);
+  }
+
   // Customer notification — fired the FIRST time a dispatch succeeds.
   // Idempotent via `orderDispatchedEmailSentAt` so admin "Retry Dispatch"
   // on an already-dispatched order doesn't re-send to the customer. We
